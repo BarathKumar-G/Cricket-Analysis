@@ -1,7 +1,0 @@
-streamlit
-pandas
-matplotlib
-seaborn
-psycopg2-binary
-plotly
-sqlalchemy
