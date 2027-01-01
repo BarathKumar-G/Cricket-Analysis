@@ -39,10 +39,10 @@ CREATE TABLE IF NOT EXISTS coaches (
 
 CREATE TABLE IF NOT EXISTS teams (
     team_id INTEGER PRIMARY KEY,
-    team_name VARCHAR(20) NOT NULL,
+    team_name VARCHAR(200) NOT NULL,
     team_captain INTEGER,
     team_coach INTEGER,
-    win_rate NUMERIC(4,2),
+    win_rate NUMERIC(8,2),
     -- Extended columns
     cricsheet_id VARCHAR(100),
     full_name VARCHAR(200),
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS matches (
     Match_Date DATE NOT NULL,
     Team1 INTEGER NOT NULL,
     Team2 INTEGER NOT NULL,
-    Venue VARCHAR(100),
+    Venue VARCHAR(250),
     -- Extended columns
     format_id INTEGER,
     venue_id INTEGER,
@@ -83,9 +83,9 @@ CREATE TABLE IF NOT EXISTS batsman (
     half_centuries INTEGER DEFAULT 0,
     double_centuries INTEGER DEFAULT 0,
     innings INTEGER DEFAULT 0,
-    average NUMERIC(4,2),
+    average NUMERIC(8,2),
     best_score INTEGER,
-    strike_rate NUMERIC(4,2),
+    strike_rate NUMERIC(8,2),
     motm INTEGER DEFAULT 0,
     FOREIGN KEY (Player_ID) REFERENCES players(player_ID)
 );
@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS bowler (
     Player_ID INTEGER PRIMARY KEY,
     Wickets INTEGER DEFAULT 0,
     fifers INTEGER DEFAULT 0,
-    economy NUMERIC(4,2),
+    economy NUMERIC(8,2),
     best VARCHAR(10),
     innings INTEGER DEFAULT 0,
     motm INTEGER DEFAULT 0,
@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS innings (
     Sixes INTEGER DEFAULT 0,
     runs_conceded INTEGER DEFAULT 0,
     wickets INTEGER DEFAULT 0,
-    overs NUMERIC(2,1) DEFAULT 0,
+    overs NUMERIC(5,1) DEFAULT 0,
     maidens INTEGER DEFAULT 0,
     PRIMARY KEY (Match_ID, Player_ID),
     FOREIGN KEY (Match_ID) REFERENCES matches(Match_ID),
@@ -266,174 +266,74 @@ INSERT INTO match_formats (format_name, max_overs, max_innings) VALUES
 ('The Hundred', NULL, 2)
 ON CONFLICT (format_name) DO NOTHING;
 
--- Insert sample data (players)
-INSERT INTO players (Player_ID, Name, Country, Role) VALUES
-(1, 'Virat Kohli', 'India', 'Batsman'),
-(2, 'Rohit Sharma', 'India', 'Batsman'),
-(3, 'Jasprit Bumrah', 'India', 'Bowler'),
-(4, 'Kane Williamson', 'New Zealand', 'Batsman'),
-(5, 'Trent Boult', 'New Zealand', 'Bowler'),
-(6, 'Joe Root', 'England', 'Batsman'),
-(7, 'James Anderson', 'England', 'Bowler'),
-(8, 'Steve Smith', 'Australia', 'Batsman'),
-(9, 'Pat Cummins', 'Australia', 'Bowler'),
-(10, 'Babar Azam', 'Pakistan', 'Batsman'),
-(11, 'Shaheen Afridi', 'Pakistan', 'Bowler'),
-(12, 'Quinton de Kock', 'South Africa', 'Wicket-keeper Batsman'),
-(13, 'Kagiso Rabada', 'South Africa', 'Bowler'),
-(14, 'Shakib Al Hasan', 'Bangladesh', 'All-rounder'),
-(15, 'Rashid Khan', 'Afghanistan', 'Bowler')
-ON CONFLICT (Player_ID) DO NOTHING;
+-- Upgrade narrow fields only on databases initialized by the old importer.
+DO $$
+BEGIN
+ IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema()
+            AND table_name='teams' AND column_name='team_name' AND character_maximum_length=20) THEN
+    DROP VIEW IF EXISTS data_validation, team_performance, match_details, player_match_performance, player_stats;
+    ALTER TABLE teams ALTER COLUMN team_name TYPE varchar(200);
+    ALTER TABLE matches ALTER COLUMN venue TYPE varchar(250);
+    ALTER TABLE innings ALTER COLUMN overs TYPE numeric(5,1);
+    ALTER TABLE batsman ALTER COLUMN average TYPE numeric(8,2), ALTER COLUMN strike_rate TYPE numeric(8,2);
+    ALTER TABLE bowler ALTER COLUMN economy TYPE numeric(8,2);
+ END IF;
+END $$;
 
--- Insert coaches
-INSERT INTO coaches (Coach_ID, Coach_Name, Experience, Rating) VALUES
-(1, 'Rahul Dravid', 10, 4.8),
-(2, 'Gary Stead', 8, 4.5),
-(3, 'Brendon McCullum', 5, 4.7),
-(4, 'Andrew McDonald', 6, 4.6),
-(5, 'Saqlain Mushtaq', 7, 4.4),
-(6, 'Mark Boucher', 9, 4.3),
-(7, 'Russell Domingo', 12, 4.2)
-ON CONFLICT (Coach_ID) DO NOTHING;
+ALTER TABLE innings ADD COLUMN IF NOT EXISTS legal_balls integer;
+ALTER TABLE innings ADD COLUMN IF NOT EXISTS dismissals integer;
+ALTER TABLE innings ADD COLUMN IF NOT EXISTS batted boolean;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS balls_per_over integer DEFAULT 6;
+ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS wicket_details jsonb;
+ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS extra_details jsonb;
+CREATE UNIQUE INDEX IF NOT EXISTS matches_cricsheet ON matches(cricsheet_id);
+CREATE INDEX IF NOT EXISTS players_registry ON players(cricsheet_id);
+CREATE INDEX IF NOT EXISTS players_name ON players(name);
+CREATE INDEX IF NOT EXISTS teams_name ON teams(team_name);
 
--- Insert teams
-INSERT INTO teams (Team_ID, Team_Name, Team_Captain, Team_Coach, Win_Rate) VALUES
-(1, 'India', 1, 1, 68.50),
-(2, 'New Zealand', 4, 2, 62.30),
-(3, 'England', 6, 3, 60.80),
-(4, 'Australia', 8, 4, 65.40),
-(5, 'Pakistan', 10, 5, 58.20),
-(6, 'South Africa', 12, 6, 59.70),
-(7, 'Bangladesh', 14, 7, 45.30)
-ON CONFLICT (Team_ID) DO NOTHING;
-
--- Insert matches
-INSERT INTO matches (Match_ID, Match_Date, Team1, Team2, Venue) VALUES
-(1, '2023-06-10', 1, 2, 'Wankhede Stadium, Mumbai'),
-(2, '2023-06-15', 3, 4, 'Lords, London'),
-(3, '2023-06-20', 5, 6, 'National Stadium, Karachi'),
-(4, '2023-06-25', 7, 1, 'Shere Bangla Stadium, Dhaka'),
-(5, '2023-07-01', 2, 3, 'Eden Park, Auckland'),
-(6, '2023-07-05', 4, 5, 'MCG, Melbourne'),
-(7, '2023-07-10', 6, 7, 'Newlands, Cape Town'),
-(8, '2023-07-15', 1, 3, 'Eden Gardens, Kolkata'),
-(9, '2023-07-20', 2, 4, 'Basin Reserve, Wellington'),
-(10, '2023-07-25', 5, 7, 'Gaddafi Stadium, Lahore')
-ON CONFLICT (Match_ID) DO NOTHING;
-
--- Insert results
-INSERT INTO results (Match_ID, Winning_Team, Result_Type) VALUES
-(1, 1, 'By 45 runs'),
-(2, 3, 'By 3 wickets'),
-(3, 6, 'By 25 runs'),
-(4, 1, 'By 5 wickets'),
-(5, 2, 'By 18 runs'),
-(6, 4, 'By 6 wickets'),
-(7, 6, 'By 72 runs'),
-(8, 1, 'By 8 wickets'),
-(9, 4, 'By 4 wickets'),
-(10, 5, 'By 35 runs')
-ON CONFLICT (Match_ID) DO NOTHING;
-
--- Insert batsman stats
-INSERT INTO batsman (Player_ID, Runs, Fours, Sixes, Centuries, Half_Centuries, Double_Centuries, Innings, Average, Best_Score, Strike_Rate, MOTM) VALUES
-(1, 12650, 1200, 230, 43, 64, 1, 265, 59.31, 254, 93.25, 35),
-(2, 9825, 950, 280, 29, 52, 0, 240, 48.87, 212, 88.90, 28),
-(4, 7580, 820, 85, 24, 33, 0, 190, 54.14, 189, 79.50, 22),
-(6, 10285, 1100, 45, 28, 55, 1, 230, 50.17, 226, 75.80, 25),
-(8, 8765, 890, 95, 27, 36, 0, 185, 61.37, 239, 73.40, 24),
-(10, 4325, 410, 65, 17, 19, 0, 95, 56.82, 158, 89.70, 15),
-(12, 5680, 580, 190, 16, 28, 0, 150, 44.37, 178, 95.60, 18),
-(14, 4120, 390, 110, 9, 25, 0, 120, 38.50, 134, 85.30, 12)
-ON CONFLICT (Player_ID) DO NOTHING;
-
--- Insert bowler stats
-INSERT INTO bowler (Player_ID, Wickets, Fifers, Economy, Best, Innings, MOTM) VALUES
-(3, 285, 8, 3.85, '6/19', 160, 20),
-(5, 310, 10, 4.25, '7/34', 175, 22),
-(7, 640, 31, 2.85, '7/42', 290, 35),
-(9, 215, 7, 3.65, '6/23', 120, 18),
-(11, 195, 6, 4.15, '6/35', 110, 15),
-(13, 255, 11, 3.95, '7/29', 145, 19),
-(14, 280, 9, 4.35, '6/27', 165, 17),
-(15, 170, 5, 4.05, '5/18', 95, 12)
-ON CONFLICT (Player_ID) DO NOTHING;
-
--- Insert sample innings data
-INSERT INTO innings (Match_ID, Player_ID, Runs, Balls_Faced, Fours, Sixes, Runs_Conceded, Wickets, Overs, Maidens) VALUES
-(1, 1, 120, 140, 12, 3, 0, 0, 0, 0),
-(1, 2, 85, 95, 8, 2, 0, 0, 0, 0),
-(1, 3, 15, 10, 2, 0, 35, 3, 8.0, 1),
-(1, 4, 65, 80, 6, 1, 0, 0, 0, 0),
-(1, 5, 10, 15, 1, 0, 48, 2, 9.0, 0),
-(2, 6, 95, 120, 10, 0, 0, 0, 0, 0),
-(2, 7, 5, 10, 0, 0, 30, 4, 9.0, 2),
-(2, 8, 75, 90, 8, 1, 0, 0, 0, 0),
-(2, 9, 20, 15, 3, 0, 42, 3, 8.0, 1),
-(3, 10, 85, 95, 9, 2, 0, 0, 0, 0),
-(3, 11, 10, 8, 1, 0, 38, 2, 7.0, 0),
-(3, 12, 110, 115, 12, 3, 0, 0, 0, 0),
-(3, 13, 15, 10, 2, 0, 45, 3, 8.0, 1),
-(4, 14, 75, 85, 7, 2, 42, 2, 8.0, 0),
-(4, 1, 95, 105, 10, 2, 0, 0, 0, 0),
-(4, 2, 65, 70, 7, 1, 0, 0, 0, 0),
-(4, 3, 10, 8, 1, 0, 30, 3, 7.0, 1),
-(5, 4, 88, 100, 9, 1, 0, 0, 0, 0),
-(5, 5, 12, 10, 2, 0, 35, 3, 8.0, 1),
-(5, 6, 70, 85, 7, 0, 0, 0, 0, 0),
-(5, 7, 5, 8, 0, 0, 40, 2, 9.0, 1),
-(6, 8, 105, 120, 11, 2, 0, 0, 0, 0),
-(6, 9, 15, 12, 2, 0, 32, 4, 8.0, 2),
-(6, 10, 75, 90, 8, 1, 0, 0, 0, 0),
-(6, 11, 10, 8, 1, 0, 45, 2, 7.0, 0),
-(7, 12, 120, 130, 14, 3, 0, 0, 0, 0),
-(7, 13, 25, 20, 3, 1, 30, 5, 8.0, 2),
-(7, 14, 65, 75, 7, 1, 48, 2, 9.0, 0),
-(7, 15, 10, 15, 1, 0, 42, 3, 8.0, 1),
-(8, 1, 135, 145, 15, 4, 0, 0, 0, 0),
-(8, 2, 95, 100, 10, 3, 0, 0, 0, 0),
-(8, 3, 20, 15, 3, 0, 28, 4, 8.0, 2),
-(8, 6, 65, 80, 7, 0, 0, 0, 0, 0),
-(8, 7, 10, 15, 1, 0, 52, 2, 9.0, 1),
-(9, 4, 75, 90, 8, 1, 0, 0, 0, 0),
-(9, 5, 15, 12, 2, 0, 45, 2, 8.0, 0),
-(9, 8, 95, 110, 10, 2, 0, 0, 0, 0),
-(9, 9, 25, 20, 3, 1, 35, 3, 7.0, 1),
-(10, 10, 110, 125, 12, 3, 0, 0, 0, 0),
-(10, 11, 15, 10, 2, 0, 32, 3, 7.0, 1),
-(10, 14, 75, 85, 8, 2, 45, 2, 8.0, 0),
-(10, 15, 5, 8, 0, 0, 38, 2, 6.0, 0)
-ON CONFLICT (Match_ID, Player_ID) DO NOTHING;
-
--- =====================================================
 -- VIEWS FOR BACKWARD COMPATIBILITY
 -- =====================================================
 
 -- Player statistics view
 CREATE OR REPLACE VIEW player_stats AS
-SELECT 
-    p.player_ID,
-    p.Name,
-    p.Country,
-    p.Role,
-    COALESCE(bat.Runs, 0) AS Total_Runs,
-    COALESCE(bat.Fours, 0) AS Fours,
-    COALESCE(bat.Sixes, 0) AS Sixes,
-    COALESCE(bat.centuries, 0) AS Centuries,
-    COALESCE(bat.half_centuries, 0) AS Half_Centuries,
-    COALESCE(bat.average, 0) AS Batting_Average,
-    COALESCE(bat.strike_rate, 0) AS Strike_Rate,
-    COALESCE(bowl.Wickets, 0) AS Total_Wickets,
-    COALESCE(bowl.fifers, 0) AS Five_Wicket_Hauls,
-    COALESCE(bowl.economy, 0) AS Economy_Rate,
-    COALESCE(bowl.best, 'N/A') AS Best_Bowling,
-    COALESCE(bat.motm, 0) + COALESCE(bowl.motm, 0) AS Man_Of_The_Match
-FROM 
-    players p
-LEFT JOIN 
-    batsman bat ON p.player_ID = bat.Player_ID
-LEFT JOIN 
-    bowler bowl ON p.player_ID = bowl.Player_ID;
+WITH scores AS (
+    SELECT striker_id AS player_id, match_id, innings_number, sum(runs_scored) AS runs
+    FROM deliveries GROUP BY striker_id, match_id, innings_number
+), milestones AS (
+    SELECT player_id, count(*) FILTER (WHERE runs >= 100) AS hundreds,
+        count(*) FILTER (WHERE runs BETWEEN 50 AND 99) AS fifties
+    FROM scores GROUP BY player_id
+), spells AS (
+    SELECT bowler_id AS player_id, match_id, innings_number,
+        count(*) FILTER (WHERE wicket_type IN ('bowled','caught','caught and bowled','lbw','stumped','hit wicket')) AS wickets
+    FROM deliveries GROUP BY bowler_id, match_id, innings_number
+), hauls AS (
+    SELECT player_id, count(*) FILTER (WHERE wickets >= 5) AS fifers FROM spells GROUP BY player_id
+), totals AS (
+    SELECT player_id, sum(runs) AS runs, sum(fours) AS fours, sum(sixes) AS sixes,
+        sum(balls_faced) AS balls, sum(dismissals) AS outs, sum(wickets) AS wickets,
+        sum(runs_conceded) AS conceded, sum(legal_balls::numeric / balls_per_over) AS overs
+    FROM innings JOIN matches USING(match_id) WHERE legal_balls IS NOT NULL GROUP BY player_id
+)
+SELECT p.player_id, p.name, p.country, p.role,
+    COALESCE(t.runs,bat.runs,0)::integer AS total_runs,
+    COALESCE(t.fours,bat.fours,0)::integer AS fours,
+    COALESCE(t.sixes,bat.sixes,0)::integer AS sixes,
+    COALESCE(m.hundreds,bat.centuries,0)::integer AS centuries,
+    COALESCE(m.fifties,bat.half_centuries,0)::integer AS half_centuries,
+    COALESCE(round(t.runs::numeric/nullif(t.outs,0),2),bat.average) AS batting_average,
+    COALESCE(round(100.0*t.runs/nullif(t.balls,0),2),bat.strike_rate) AS strike_rate,
+    COALESCE(t.wickets,bowl.wickets,0)::integer AS total_wickets,
+    COALESCE(h.fifers,bowl.fifers,0)::integer AS five_wicket_hauls,
+    COALESCE(round(t.conceded/nullif(t.overs,0),2),bowl.economy) AS economy_rate,
+    COALESCE(bowl.best,'N/A') AS best_bowling,
+    COALESCE(bat.motm,0)+COALESCE(bowl.motm,0) AS man_of_the_match
+FROM players p
+LEFT JOIN totals t USING(player_id)
+LEFT JOIN milestones m USING(player_id)
+LEFT JOIN hauls h USING(player_id)
+LEFT JOIN batsman bat USING(player_id)
+LEFT JOIN bowler bowl USING(player_id);
 
 -- Match details view
 CREATE OR REPLACE VIEW match_details AS
@@ -475,7 +375,7 @@ SELECT
     i.runs_conceded,
     i.overs,
     i.maidens,
-    CASE WHEN i.overs > 0 THEN ROUND(i.runs_conceded::numeric / i.overs, 2) ELSE 0 END AS Economy
+    ROUND(i.runs_conceded::numeric * m.balls_per_over / NULLIF(COALESCE(i.legal_balls, trunc(i.overs)*m.balls_per_over + mod(i.overs,1)*10),0),2) AS Economy
 FROM 
     innings i
 JOIN 

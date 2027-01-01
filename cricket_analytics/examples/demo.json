@@ -1,0 +1,130 @@
+{
+  "info": {
+    "teams": [
+      "Coimbatore Comets",
+      "Chennai Falcons"
+    ],
+    "dates": [
+      "2025-02-14"
+    ],
+    "match_type": "T20",
+    "balls_per_over": 6,
+    "venue": "Demo Ground",
+    "event": {
+      "name": "Synthetic exhibition"
+    },
+    "outcome": {
+      "winner": "Chennai Falcons",
+      "by": {
+        "wickets": 10
+      }
+    }
+  },
+  "innings": [
+    {
+      "team": "Coimbatore Comets",
+      "overs": [
+        {
+          "over": 0,
+          "deliveries": [
+            {
+              "batter": "Ravi",
+              "non_striker": "Arun",
+              "bowler": "Devi",
+              "runs": {
+                "batter": 4,
+                "extras": 0,
+                "total": 4
+              }
+            },
+            {
+              "batter": "Ravi",
+              "non_striker": "Arun",
+              "bowler": "Devi",
+              "runs": {
+                "batter": 0,
+                "extras": 1,
+                "total": 1
+              },
+              "extras": {
+                "wides": 1
+              }
+            },
+            {
+              "batter": "Ravi",
+              "non_striker": "Arun",
+              "bowler": "Devi",
+              "runs": {
+                "batter": 2,
+                "extras": 1,
+                "total": 3
+              },
+              "extras": {
+                "noballs": 1
+              }
+            },
+            {
+              "batter": "Ravi",
+              "non_striker": "Arun",
+              "bowler": "Devi",
+              "runs": {
+                "batter": 0,
+                "extras": 1,
+                "total": 1
+              },
+              "extras": {
+                "byes": 1
+              }
+            },
+            {
+              "batter": "Arun",
+              "non_striker": "Ravi",
+              "bowler": "Devi",
+              "runs": {
+                "batter": 0,
+                "extras": 0,
+                "total": 0
+              },
+              "wickets": [
+                {
+                  "kind": "run out",
+                  "player_out": "Arun"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "team": "Chennai Falcons",
+      "overs": [
+        {
+          "over": 0,
+          "deliveries": [
+            {
+              "batter": "Devi",
+              "non_striker": "Kiran",
+              "bowler": "Ravi",
+              "runs": {
+                "batter": 6,
+                "extras": 0,
+                "total": 6
+              }
+            },
+            {
+              "batter": "Devi",
+              "non_striker": "Kiran",
+              "bowler": "Ravi",
+              "runs": {
+                "batter": 4,
+                "extras": 0,
+                "total": 4
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

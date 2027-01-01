@@ -1,240 +1,52 @@
-# Cricket Analytics Pipeline
+# Cricket Analytics
 
-A comprehensive cricket analytics system that ingests data from Cricsheet and provides interactive dashboards for cricket statistics analysis.
+Load Cricsheet ball-by-ball files into PostgreSQL and explore results in Streamlit. Includes Home, Player Statistics, Team Analysis, Match Analysis and Head to Head. Match Analysis shows the innings scorecard, cumulative delivery runs and individual balls.
 
-## Features
+## Quick start
 
-- **Data Ingestion**: Automated download and processing of cricket data from Cricsheet
-- **Database Schema**: Extended PostgreSQL schema supporting both historical and live data
-- **Backward Compatibility**: Maintains compatibility with existing Streamlit dashboards
-- **Interactive Dashboard**: Comprehensive Streamlit app for cricket analytics
-- **Player & Team Analytics**: Detailed statistics and performance analysis
-- **Match Analysis**: Ball-by-ball data processing and match insights
+Use Python 3.12, a local PostgreSQL server and an empty database owned by your development role. Run from the repository root.
 
-## Quick Start
-
-### Prerequisites
-
-- Python 3.8+
-- PostgreSQL database
-- Git
-
-### Installation
-
-1. Clone the repository:
-```bash
-git clone <repository-url>
+```sh
 cd cricket_analytics
-```
-
-2. Install dependencies:
-```bash
-pip install -r requirements.txt
-```
-
-3. Setup environment variables:
-```bash
-# Copy the example environment file
-cp .env.example .env
-
-# Edit .env with your database credentials
-# DB_HOST=localhost
-# DB_DATABASE=postgres
-# DB_USER=your_username
-# DB_PASSWORD=your_password
-# DB_PORT=5432
-```
-
-4. Setup database:
-```bash
-# Create PostgreSQL database
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 createdb cricket_analytics
-
-# Run schema setup (will be done automatically on first sync)
+cp .env.example .env
 ```
 
-### Usage
+On Windows activate with .venv\Scripts\Activate.ps1 and copy the example file with Copy-Item. Skip the copy if .env already exists. Set DB_DATABASE, DB_USER, DB_PASSWORD, DB_HOST and DB_PORT for your database.
 
-#### Data Synchronization
+### Offline demonstration
 
-Run the data sync to download and process cricket data:
-
-```bash
-# Full sync (downloads and processes all data)
-python sync.py
-
-# Limit processing to first 100 matches
-python sync.py --limit 100
-
-# Skip download, process existing data only
-python sync.py --no-download
-```
-
-#### Run Dashboard
-
-Start the Streamlit dashboard:
-
-```bash
+```sh
+python sync.py --no-download --data-dir examples
 streamlit run app.py
 ```
 
-The dashboard will be available at `http://localhost:8501`
+Open http://localhost:8501. The synthetic demo has seven deliveries including a wide, a no-ball, a bye and a run-out. The first team scores 9/1, the second 10/0. A second sync should skip the match. Use a separate empty database for real analysis. Legacy seed rows are in legacy_sample.sql for reference and are no longer inserted on startup.
 
-## Project Structure
+### Import real data
 
-```
-cricket_analytics/
-├── .env                   # Database credentials (create from .env.example)
-├── .env.example          # Environment variables template
-├── schema.sql            # Complete database schema
-├── sync.py               # Main data synchronization script
-├── app.py                # Streamlit dashboard application
-├── requirements.txt      # Python dependencies
-├── README.md            # This file
-├── src/                 # Source modules
-│   ├── db.py            # Database connection and operations
-│   ├── downloader.py    # Data download from Cricsheet
-│   ├── parser.py        # YAML/CSV data parsing
-│   └── mapper.py        # Data mapping to database schema
-├── data/                # Downloaded cricket data (auto-created)
-└── logs/                # Application logs (auto-created)
+```sh
+python sync.py --format ipl --limit 10
+python sync.py --format test --format odi --refresh
+python sync.py --no-download --data-dir path/to/scorecards
 ```
 
-## Database Schema
+With no arguments sync downloads Tests, ODIs, T20 internationals, IPL and The Hundred from [Cricsheet](https://cricsheet.org/downloads/) in that order. The limit counts files examined, including duplicates. Archives are cached until --refresh. Offline folders can contain current JSON or legacy YAML match files, with a stable match ID as each filename stem. Use a dedicated folder containing only trusted scorecards.
 
-The system uses an extended PostgreSQL schema that:
+Each match is a single transaction. Completed IDs with delivery rows are skipped even on archive refresh. Metadata-only records from the previous importer are repaired. Invalid records roll back and cause a nonzero exit after processing the remaining files. Back up existing databases before upgrading. The importer widens legacy columns and rebuilds its reporting views. Use a new database if a prior installation mixed real and sample rows.
 
-- **Maintains backward compatibility** with existing tables (`players`, `teams`, `matches`, `innings`, etc.)
-- **Adds new tables** for enhanced functionality (`deliveries`, `venues`, `match_formats`, etc.)
-- **Supports data sources** tracking (Cricsheet, Wikipedia, manual)
-- **Includes helper functions** for data integrity and player/team resolution
+### Statistics
 
-### Key Tables
+Delivery order includes illegal balls. Wides do not count as balls faced. Wides and no-balls do not advance overs. Byes and leg-byes are excluded from runs charged to bowlers. A run-out counts toward the team wicket total but not the bowler. Economy uses legal deliveries and balls per over, not decimal notation. Team win rate includes draws and no-results in the denominator. Scorecards include innings penalties, while the cumulative chart tracks only delivery runs. All innings, including super overs, contribute to aggregate player totals. Registry IDs distinguish namesakes when provided. Legacy records without registry IDs use names.
 
-- `players` - Player information with extended metadata
-- `teams` - Team information with aliases support
-- `matches` - Match details with format and venue information
-- `innings` - Player performance data (backward compatible)
-- `deliveries` - Ball-by-ball data for detailed analysis
-- `venues` - Venue information with capacity and location
-- `match_formats` - Cricket formats (Test, ODI, T20I, etc.)
+### Tests
 
-## Dashboard Features
-
-### Home Page
-- Top batsmen and bowlers overview
-- Recent matches summary
-- Quick statistics
-
-### Player Statistics
-- Detailed batting and bowling statistics
-- Performance trends and charts
-- Recent match performances
-
-### Team Analysis
-- Team overview with captain and coach information
-- Player contributions analysis
-- Win/loss records and trends
-
-### Match Analysis
-- Individual match details
-- Player performances in specific matches
-- Top performers identification
-
-### Head-to-Head Analysis
-- Team vs team historical records
-- Match history and results
-- Performance comparisons
-
-## Data Sources
-
-- **Cricsheet**: Primary source for match data (YAML format)
-- **Wikipedia**: Additional player and team metadata
-- **Manual**: Support for manually entered data
-
-## Configuration
-
-### Database Configuration
-Create a `.env` file in the project root with your database credentials:
-```bash
-DB_HOST=localhost
-DB_DATABASE=cricket_analytics
-DB_USER=your_username
-DB_PASSWORD=your_password
-DB_PORT=5432
+```sh
+python -m unittest discover -s tests -v
+CRICKET_TEST_DB=1 python -m unittest discover -s tests -v
 ```
 
-**Security Note**: Never commit the `.env` file to version control. Use `.env.example` as a template.
-
-### Data Download
-The system automatically downloads data from Cricsheet. You can configure:
-- Download formats in `src/downloader.py`
-- Rate limiting and request delays
-- Data storage locations
-
-## Troubleshooting
-
-### Common Issues
-
-1. **Database Connection Error**
-   - Verify PostgreSQL is running
-   - Check database credentials
-   - Ensure database exists
-
-2. **Schema Setup Issues**
-   - Run `python sync.py` to auto-setup schema
-   - Check PostgreSQL permissions
-   - Verify SQL syntax compatibility
-
-3. **Data Download Issues**
-   - Check internet connection
-   - Verify Cricsheet URLs are accessible
-   - Check disk space for data storage
-
-4. **Dashboard Not Loading**
-   - Verify Streamlit installation: `pip install streamlit`
-   - Check port 8501 is available
-   - Verify database connection from dashboard
-
-### Logs
-
-Check application logs in the `logs/` directory for detailed error information.
-
-## Development
-
-### Adding New Features
-
-1. **Database Changes**: Update `schema.sql`
-2. **Data Processing**: Modify parsers in `src/parser.py`
-3. **Dashboard**: Add new pages/features in `app.py`
-
-### Testing
-
-Run basic functionality test:
-```bash
-python sync.py --limit 5
-streamlit run app.py
-```
-
-## Performance
-
-- **Batch Processing**: Processes matches in batches for efficiency
-- **Caching**: Uses in-memory caching for frequently accessed data
-- **Indexing**: Database indexes for optimal query performance
-- **Progress Tracking**: Visual progress bars for long-running operations
-
-## License
-
-This project is for educational and analytical purposes. Please respect Cricsheet's terms of use when downloading data.
-
-## Support
-
-For issues and questions:
-1. Check the troubleshooting section
-2. Review application logs
-3. Verify database connectivity
-4. Ensure all dependencies are installed
-
----
-
-**Note**: This system is designed to work with existing cricket analytics setups while providing enhanced functionality through extended schema and modern data processing capabilities.
+The second command also checks rollbacks, repeat imports, long innings and all five Streamlit pages. It requires schema creation rights on a development PostgreSQL database. It creates and drops isolated test schemas.
